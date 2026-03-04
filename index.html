@@ -1,0 +1,1611 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dreams Store ERP - Mobile</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Inter:wght@400;500;600;700&display=swap');
+        
+        body { font-family: 'Inter', sans-serif; background-color: #f9fafb; }
+        .font-serif { font-family: 'Playfair Display', serif; }
+        
+        /* Smooth Fade In */
+        .animate-fade-in { animation: fadeIn 0.4s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #e5e7eb; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #d1d5db; }
+
+        /* Print Styles */
+        @media print {
+            body * { visibility: hidden; }
+            #print-area, #print-area * { visibility: visible; }
+            #print-area {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+                background: white;
+                z-index: 9999;
+                padding: 0;
+                margin: 0;
+            }
+            .no-print { display: none !important; }
+        }
+    </style>
+
+    <!-- Firebase SDK Imports Seguro -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInWithCustomToken, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, getDoc, collection, onSnapshot, deleteDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        
+        try {
+            window.FirebaseLib = {
+                initializeApp, getAuth, signInWithCustomToken, signInAnonymously, onAuthStateChanged,
+                getFirestore, doc, setDoc, getDoc, collection, onSnapshot, deleteDoc
+            };
+            window.dispatchEvent(new Event('firebaseLoaded'));
+        } catch (e) {
+            console.warn("Firebase não pôde ser carregado. O sistema operará em modo offline.");
+        }
+    </script>
+</head>
+<body class="text-gray-900 h-screen overflow-hidden flex flex-col">
+    <div id="root" class="h-full flex flex-col"></div>
+
+    <script type="text/babel">
+        // --- CONFIGURATION ---
+        const { useState, useEffect, useMemo, useRef } = React;
+        
+        const DEFAULT_LOGO = "https://placehold.co/200x200/000000/FFFFFF/png?text=DREAMS%0ASTORE&font=playfair-display";
+
+        // --- ICONS ---
+        const IconBase = ({ children, className, ...props }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>{children}</svg>
+        );
+        const LayoutDashboard = (p) => <IconBase {...p}><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></IconBase>;
+        const Package = (p) => <IconBase {...p}><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22v-9"/></IconBase>;
+        const ShoppingBag = (p) => <IconBase {...p}><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></IconBase>;
+        const DollarSign = (p) => <IconBase {...p}><line x1="12" x2="12" y1="2" y2="22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></IconBase>;
+        const Users = (p) => <IconBase {...p}><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></IconBase>;
+        const SettingsIcon = (p) => <IconBase {...p}><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.09a2 2 0 0 1-1-1.74v-.47a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.39a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></IconBase>;
+        const Menu = (p) => <IconBase {...p}><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></IconBase>;
+        const X = (p) => <IconBase {...p}><path d="M18 6 6 18"/><path d="m6 6 12 12"/></IconBase>;
+        const Plus = (p) => <IconBase {...p}><path d="M5 12h14"/><path d="M12 5v14"/></IconBase>;
+        const Search = (p) => <IconBase {...p}><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></IconBase>;
+        const ChevronRight = (p) => <IconBase {...p}><path d="m9 18 6-6-6-6"/></IconBase>;
+        const ChevronDown = (p) => <IconBase {...p}><path d="m6 9 6 6 6-6"/></IconBase>;
+        const Trash2 = (p) => <IconBase {...p}><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></IconBase>;
+        const Edit = (p) => <IconBase {...p}><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></IconBase>;
+        const AlertCircle = (p) => <IconBase {...p}><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></IconBase>;
+        const TrendingUp = (p) => <IconBase {...p}><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></IconBase>;
+        const TrendingDown = (p) => <IconBase {...p}><polyline points="22 17 13.5 8.5 8.5 13.5 2 7"/><polyline points="16 17 22 17 22 11"/></IconBase>;
+        const CheckCircle = (p) => <IconBase {...p}><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></IconBase>;
+        const Upload = (p) => <IconBase {...p}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></IconBase>;
+        const Printer = (p) => <IconBase {...p}><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect width="12" height="8" x="6" y="14"/></IconBase>;
+        const FileText = (p) => <IconBase {...p}><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><line x1="16" x2="8" y1="13" y2="13"/><line x1="16" x2="8" y1="17" y2="17"/><line x1="10" x2="8" y1="9" y2="9"/></IconBase>;
+        const ClipboardList = (p) => <IconBase {...p}><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6"/><path d="M9 16h6"/><path d="M9 8h6"/></IconBase>;
+        const RotateCcw = (p) => <IconBase {...p}><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></IconBase>;
+        const MessageCircle = (p) => <IconBase {...p}><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></IconBase>;
+        const InstagramIcon = (p) => <IconBase {...p}><rect width="20" height="20" x="2" y="2" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" x2="17.51" y1="6.5" y2="6.5"/></IconBase>;
+        const ShoppingCartIcon = (p) => <IconBase {...p}><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></IconBase>;
+        const ShoppingBagIcon = (p) => <IconBase {...p}><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></IconBase>;
+        const Save = (p) => <IconBase {...p}><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></IconBase>;
+
+
+        // --- UTILS ---
+        const generateId = () => Math.random().toString(36).substr(2, 9);
+        const formatCurrency = (value) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
+        const formatDate = (dateString) => {
+            if (!dateString) return '-';
+            return new Date(dateString).toLocaleDateString('pt-BR');
+        };
+
+        // --- INITIAL DATA ---
+        const INITIAL_DATA = {
+          settings: {
+              storeName: 'Dreams Store',
+              logo: DEFAULT_LOGO,
+              address: 'Rua da Moda, 123 - Centro',
+              phone: '(11) 99999-9999',
+              instagram: '@dreams.store',
+              website: 'www.dreamsstore.com.br'
+          },
+          products: [
+            { id: 'p1', name: 'Max Colete Alfaiataria', skuBase: 'COL-MAX', category: 'Casacos', price: 189.90, cost: 89.00, postedOn: ['instagram', 'whatsapp'], image: 'https://images.unsplash.com/photo-1591047139829-d91aecb6caea?auto=format&fit=crop&q=80&w=200' },
+            { id: 'p2', name: 'Vestido Tweed Classic', skuBase: 'VEST-TWD', category: 'Vestidos', price: 259.90, cost: 120.00, postedOn: ['instagram'], image: 'https://images.unsplash.com/photo-1572804013309-59a88b7e92f1?auto=format&fit=crop&q=80&w=200' },
+            { id: 'p3', name: 'T-Shirt Cotton Basic', skuBase: 'TSH-23', category: 'Blusas', price: 59.90, cost: 25.00, postedOn: ['mercadolivre', 'shopee'], image: 'https://images.unsplash.com/photo-1529374255404-311a2a4f1fd9?auto=format&fit=crop&q=80&w=200' },
+            { id: 'p4', name: 'Short Alfaiataria', skuBase: 'SHT-ALF', category: 'Shorts', price: 119.90, cost: 55.00, postedOn: ['whatsapp'], image: 'https://images.unsplash.com/photo-1591195853828-11db59a44f6b?auto=format&fit=crop&q=80&w=200' },
+          ],
+          variations: [
+            { id: 'v1', productId: 'p1', size: 'P', color: 'Bege', skuFull: 'COL-MAX-BG-P', stock: 2, minStock: 2 },
+            { id: 'v2', productId: 'p1', size: 'M', color: 'Bege', skuFull: 'COL-MAX-BG-M', stock: 4, minStock: 2 },
+            { id: 'v3', productId: 'p2', size: 'U', color: 'Azul Marinho', skuFull: 'VEST-TWD-AZ-U', stock: 3, minStock: 1 },
+            { id: 'v4', productId: 'p3', size: 'P', color: 'Branco', skuFull: 'TSH-23-BR-P', stock: 10, minStock: 5 },
+          ],
+          clients: [{ id: 'c1', name: 'Julia Martins', email: 'julia@email.com', cpf: '000.000.000-00', phone: '(11) 99999-9999' }],
+          orders: [],
+          financial: [
+              { id: 'f1', description: 'Venda Balcão #123', value: 259.90, type: 'receita', date: new Date().toISOString(), category: 'Vendas' },
+              { id: 'f2', description: 'Conta de Luz', value: 350.00, type: 'despesa', date: new Date().toISOString(), category: 'Custos Fixos' }
+          ],
+          conditionals: [] 
+        };
+
+        // --- COMPONENTS ---
+
+        const LoginScreen = ({ onLogin, logo, storeName }) => {
+            const [email, setEmail] = useState('');
+            const [password, setPassword] = useState('');
+
+            const handleSubmit = (e) => {
+                e.preventDefault();
+                // Simulação de login - aceita qualquer input não vazio
+                if (email && password) {
+                    onLogin();
+                } else {
+                    alert('Por favor, preencha todos os campos.');
+                }
+            };
+
+            return (
+                <div className="min-h-screen bg-gray-100 flex items-center justify-center p-4 animate-fade-in">
+                    <div className="bg-white p-8 rounded-2xl shadow-xl w-full max-w-md text-center">
+                        <div className="flex justify-center mb-6">
+                             <div className="w-32 h-32 bg-[#f3f0e9] rounded-lg flex items-center justify-center overflow-hidden border border-gray-200">
+                                <img src={logo || DEFAULT_LOGO} className="w-full h-full object-contain mix-blend-multiply" />
+                            </div>
+                        </div>
+                        <h1 className="font-serif text-3xl font-bold text-gray-900 mb-1">{storeName || 'Dreams Store'}</h1>
+                        <p className="text-xs text-gray-400 uppercase tracking-widest mb-8">Painel Administrativo</p>
+
+                        <form onSubmit={handleSubmit} className="space-y-4 text-left">
+                            <div>
+                                <label className="block text-sm text-gray-600 mb-1">E-mail</label>
+                                <input 
+                                    type="email" 
+                                    className="w-full border border-gray-200 p-3 rounded-lg focus:outline-none focus:border-gray-400 transition"
+                                    placeholder="admin@loja.com"
+                                    value={email}
+                                    onChange={(e) => setEmail(e.target.value)}
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-sm text-gray-600 mb-1">Senha</label>
+                                <input 
+                                    type="password" 
+                                    className="w-full border border-gray-200 p-3 rounded-lg focus:outline-none focus:border-gray-400 transition"
+                                    placeholder="••••••"
+                                    value={password}
+                                    onChange={(e) => setPassword(e.target.value)}
+                                />
+                            </div>
+                            <button type="submit" className="w-full bg-black text-white py-3 rounded-lg font-bold mt-4 hover:bg-gray-800 transition">
+                                Acessar Painel
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            );
+        };
+        
+        const PrintModal = ({ type, data, onClose, clients, settings }) => {
+            const clientName = (type !== 'inventory') ? (clients.find(c => c.id === data.clientId)?.name || 'Consumidor Final') : null;
+            const reportDate = new Date().toLocaleDateString('pt-BR');
+            const totalStockValue = type === 'inventory' ? data.reduce((acc, item) => acc + (item.stock * (item.cost || 0)), 0) : 0;
+            const totalStockPrice = type === 'inventory' ? data.reduce((acc, item) => acc + (item.stock * (item.price || 0)), 0) : 0;
+            const totalItems = type === 'inventory' ? data.reduce((acc, item) => acc + item.stock, 0) : 0;
+
+            useEffect(() => {
+                const timer = setTimeout(() => window.print(), 500);
+                return () => clearTimeout(timer);
+            }, []);
+
+            return (
+                <div id="print-area" className="flex flex-col h-full bg-white text-black p-8 max-w-2xl mx-auto">
+                    <div className="text-center border-b pb-4 mb-4">
+                        <img src={settings?.logo || DEFAULT_LOGO} className="h-20 mx-auto mb-2 object-contain mix-blend-multiply" />
+                        <h1 className="font-serif text-2xl font-bold uppercase tracking-widest">{settings?.storeName || 'Dreams Store'}</h1>
+                        <p className="text-xs text-gray-500">{settings?.address} - {settings?.phone}</p>
+                        <div className="text-xs text-gray-400 mt-1 flex justify-center gap-3">
+                            {settings?.instagram && <span>{settings.instagram}</span>}
+                            {settings?.website && <span>{settings.website}</span>}
+                        </div>
+                    </div>
+
+                    <div className="flex-1">
+                        {type === 'inventory' ? (
+                            <>
+                                <div className="flex justify-between items-end mb-6">
+                                    <div>
+                                        <h2 className="text-xl font-bold uppercase">RELATÓRIO DE ESTOQUE</h2>
+                                        <p className="text-sm text-gray-600">Posição em {reportDate}</p>
+                                    </div>
+                                    <div className="text-right text-sm">
+                                        <p>Total de Peças: <strong>{totalItems}</strong></p>
+                                        <p>Total Custo: <strong>{formatCurrency(totalStockValue)}</strong></p>
+                                        <p>Total Venda: <strong>{formatCurrency(totalStockPrice)}</strong></p>
+                                    </div>
+                                </div>
+                                <table className="w-full text-xs mb-6 border-collapse">
+                                    <thead>
+                                        <tr className="border-b-2 border-black">
+                                            <th className="text-left py-2">Produto</th>
+                                            <th className="text-left py-2">SKU</th>
+                                            <th className="text-center py-2">Tam/Cor</th>
+                                            <th className="text-right py-2">Qtd</th>
+                                            <th className="text-right py-2">Venda T.</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {data.map((item, idx) => (
+                                            <tr key={idx} className="border-b border-gray-200">
+                                                <td className="py-2 truncate max-w-[150px]">{item.productName}</td>
+                                                <td className="py-2 font-mono">{item.skuFull}</td>
+                                                <td className="py-2 text-center">{item.size} - {item.color}</td>
+                                                <td className="py-2 text-right font-bold">{item.stock}</td>
+                                                <td className="py-2 text-right">{formatCurrency(item.stock * item.price)}</td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </>
+                        ) : (
+                            <>
+                                <div className="flex justify-between items-end mb-6">
+                                    <div>
+                                        <h2 className="text-xl font-bold uppercase">{type === 'receipt' ? 'RECIBO DE VENDA' : 'TERMO DE CONDICIONAL'}</h2>
+                                        <p className="text-sm text-gray-600">Nº {data.id.substr(0,8).toUpperCase()}</p>
+                                    </div>
+                                    <div className="text-right text-sm">
+                                        <p>Data: {formatDate(data.date)}</p>
+                                        <p>Cliente: <strong>{clientName}</strong></p>
+                                    </div>
+                                </div>
+
+                                {type === 'conditional' && (
+                                    <div className="mb-6 text-sm text-justify p-3 bg-gray-50 border rounded">
+                                        <p>Declaro ter retirado as mercadorias abaixo listadas para fins de prova/condicional. Comprometo-me a devolvê-las no prazo de <strong>48 horas</strong> em perfeito estado de conservação.</p>
+                                    </div>
+                                )}
+
+                                <table className="w-full text-sm mb-6 border-collapse">
+                                    <thead>
+                                        <tr className="border-b-2 border-black">
+                                            <th className="text-left py-2">Qtd</th>
+                                            <th className="text-left py-2">Descrição</th>
+                                            <th className="text-right py-2">Total</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {data.items.map((item, idx) => (
+                                            <tr key={idx} className="border-b border-gray-200">
+                                                <td className="py-2">{item.quantity}</td>
+                                                <td className="py-2">{item.name}</td>
+                                                <td className="py-2 text-right">{formatCurrency(item.price * item.quantity)}</td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                    <tfoot>
+                                        <tr className="border-t-2 border-black font-bold text-lg">
+                                            <td colSpan="2" className="text-right py-3">TOTAL</td>
+                                            <td className="text-right py-3">{formatCurrency(data.total)}</td>
+                                        </tr>
+                                    </tfoot>
+                                </table>
+                                
+                                <div className="mt-12 pt-8">
+                                     {type === 'conditional' ? (
+                                        <div className="border-t border-black w-2/3 mx-auto text-center pt-2">
+                                            <p className="text-sm font-bold">{clientName}</p>
+                                            <p className="text-xs">Assinatura</p>
+                                        </div>
+                                     ) : (
+                                        <div className="text-center text-sm text-gray-500">
+                                            <p>Obrigado pela preferência!</p>
+                                            <p>Trocas somente com etiqueta fixada na peça.</p>
+                                        </div>
+                                     )}
+                                </div>
+                            </>
+                        )}
+                    </div>
+
+                    <button onClick={onClose} className="no-print fixed top-4 right-4 bg-red-600 text-white px-4 py-2 rounded shadow-lg z-50 hover:bg-red-700 transition-colors">
+                        Fechar Visualização
+                    </button>
+                </div>
+            );
+        };
+
+        const Dashboard = ({ data }) => {
+          const stockLow = data.variations.filter(v => v.stock <= v.minStock).length;
+          const totalStockValue = data.variations.reduce((acc, v) => {
+            const product = data.products.find(p => p.id === v.productId);
+            return acc + (v.stock * (product?.cost || 0));
+          }, 0);
+          
+          const salesToday = data.orders
+            .filter(o => new Date(o.date).toDateString() === new Date().toDateString())
+            .reduce((acc, o) => acc + o.total, 0);
+
+          const balance = data.financial
+            .reduce((acc, f) => f.type === 'receita' ? acc + f.value : acc - f.value, 0);
+
+          return (
+            <div className="space-y-6 animate-fade-in p-4 md:p-6 pb-24 md:pb-6">
+              <h2 className="text-2xl font-bold text-gray-800">Visão Geral</h2>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 flex items-center justify-between">
+                  <div><p className="text-sm text-gray-500 mb-1">Vendas Hoje</p><p className="text-2xl font-bold text-gray-900">{formatCurrency(salesToday)}</p></div>
+                  <div className="p-3 bg-pink-50 rounded-full text-pink-600"><TrendingUp width="24" height="24"/></div>
+                </div>
+                <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 flex items-center justify-between">
+                  <div><p className="text-sm text-gray-500 mb-1">Saldo Total</p><p className={`text-2xl font-bold ${balance >= 0 ? 'text-green-600' : 'text-red-600'}`}>{formatCurrency(balance)}</p></div>
+                  <div className="p-3 bg-green-50 rounded-full text-green-600"><DollarSign width="24" height="24"/></div>
+                </div>
+                <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 flex items-center justify-between">
+                  <div><p className="text-sm text-gray-500 mb-1">Custo Estoque</p><p className="text-2xl font-bold text-blue-600">{formatCurrency(totalStockValue)}</p></div>
+                  <div className="p-3 bg-blue-50 rounded-full text-blue-600"><Package width="24" height="24"/></div>
+                </div>
+                <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 flex items-center justify-between">
+                  <div><p className="text-sm text-gray-500 mb-1">Estoque Crítico</p><p className="text-2xl font-bold text-orange-600">{stockLow} SKUs</p></div>
+                  <div className="p-3 bg-orange-50 rounded-full text-orange-600"><AlertCircle width="24" height="24"/></div>
+                </div>
+              </div>
+            </div>
+          );
+        };
+
+        const Products = ({ data, onAddProduct, onUpdateProduct, onAddVariation, onDeleteProduct }) => {
+          const [showModal, setShowModal] = useState(false);
+          const [newProd, setNewProd] = useState({ name: '', skuBase: '', category: '', price: '', cost: '', image: '', postedOn: [] });
+          const [isEditing, setIsEditing] = useState(false);
+          const [expandedRow, setExpandedRow] = useState(null);
+          const [newVar, setNewVar] = useState({ size: '', color: '', stock: 0, minStock: 2 });
+          const [searchTerm, setSearchTerm] = useState('');
+          const fileInputRef = useRef(null);
+
+          // Calculate Totals for Summary Cards
+          const totalStockCount = data.variations.reduce((acc, v) => acc + v.stock, 0);
+          
+          const totalStockCost = data.variations.reduce((acc, v) => {
+              const product = data.products.find(p => p.id === v.productId);
+              return acc + (v.stock * (product?.cost || 0));
+          }, 0);
+
+          const totalStockPrice = data.variations.reduce((acc, v) => {
+              const product = data.products.find(p => p.id === v.productId);
+              return acc + (v.stock * (product?.price || 0));
+          }, 0);
+
+          const handleEditClick = (product) => {
+              setNewProd({ ...product, postedOn: product.postedOn || [] });
+              setIsEditing(true);
+              setShowModal(true);
+          };
+
+          const handleCreateClick = () => {
+              setNewProd({ name: '', skuBase: '', category: '', price: '', cost: '', image: '', postedOn: [] });
+              setIsEditing(false);
+              setShowModal(true);
+          };
+
+          const handleFileChange = (e) => {
+              const file = e.target.files[0];
+              if (file) {
+                  const reader = new FileReader();
+                  reader.onloadend = () => setNewProd(prev => ({ ...prev, image: reader.result }));
+                  reader.readAsDataURL(file);
+              }
+          };
+
+          const togglePosted = (platform) => {
+              setNewProd(prev => {
+                  const current = prev.postedOn || [];
+                  if (current.includes(platform)) {
+                      return { ...prev, postedOn: current.filter(p => p !== platform) };
+                  } else {
+                      return { ...prev, postedOn: [...current, platform] };
+                  }
+              });
+          };
+
+          const handleSaveProduct = () => {
+            if(!newProd.name || !newProd.price) return alert("Preencha os campos obrigatórios");
+            const productToSave = { ...newProd, price: parseFloat(newProd.price), cost: parseFloat(newProd.cost || 0) };
+            if (isEditing) { onUpdateProduct(productToSave); } else { onAddProduct(productToSave); }
+            setShowModal(false);
+          };
+
+          const handleSaveVariation = (productId, productSku) => {
+            if(!newVar.size || !newVar.color) return alert("Tamanho e cor obrigatórios");
+            onAddVariation({
+              productId, ...newVar,
+              skuFull: `${productSku}-${newVar.size}-${newVar.color.substr(0,3).toUpperCase()}`,
+              stock: parseInt(newVar.stock), minStock: parseInt(newVar.minStock)
+            });
+            setNewVar({ size: '', color: '', stock: 0, minStock: 2 });
+          };
+
+          const filteredProducts = data.products.filter(p => p.name.toLowerCase().includes(searchTerm.toLowerCase()));
+
+          return (
+            <div className="space-y-6 p-4 md:p-6 pb-24 md:pb-6 animate-fade-in">
+              {/* Summary Cards */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div className="bg-blue-50 border border-blue-100 p-4 rounded-xl shadow-sm">
+                      <p className="text-xs font-bold text-blue-600 uppercase mb-1">Itens em Estoque</p>
+                      <p className="text-2xl font-bold text-blue-900">{totalStockCount}</p>
+                  </div>
+                  <div className="bg-green-50 border border-green-100 p-4 rounded-xl shadow-sm">
+                      <p className="text-xs font-bold text-green-600 uppercase mb-1">Valor Total (Custo)</p>
+                      <p className="text-2xl font-bold text-green-900">{formatCurrency(totalStockCost)}</p>
+                  </div>
+                  <div className="bg-purple-50 border border-purple-100 p-4 rounded-xl shadow-sm">
+                      <p className="text-xs font-bold text-purple-600 uppercase mb-1">Valor Total (Venda)</p>
+                      <p className="text-2xl font-bold text-purple-900">{formatCurrency(totalStockPrice)}</p>
+                  </div>
+              </div>
+
+              <div className="flex flex-col gap-4">
+                  <div className="flex flex-col md:flex-row justify-between items-center gap-4">
+                    <h2 className="text-2xl font-bold text-gray-800">Produtos</h2>
+                    <div className="flex gap-2 w-full md:w-auto">
+                      <div className="relative flex-1 md:w-64">
+                         <Search width="18" className="absolute left-3 top-2.5 text-gray-400" />
+                         <input className="w-full pl-10 pr-4 py-2 border rounded-lg text-sm" placeholder="Buscar..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} />
+                      </div>
+                      <button onClick={handleCreateClick} className="bg-pink-600 text-white px-4 py-2 rounded-lg flex items-center gap-2 text-sm font-medium hover:bg-pink-700 transition"><Plus width="18" /> Novo</button>
+                    </div>
+                  </div>
+              </div>
+
+              <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse min-w-[600px]">
+                    <thead className="bg-gray-50 text-gray-600 text-sm">
+                      <tr>
+                        <th className="p-4 w-12"></th>
+                        <th className="p-4">Produto</th>
+                        <th className="p-4">Categoria</th>
+                        <th className="p-4">Divulgação</th>
+                        <th className="p-4">Preço</th>
+                        <th className="p-4">Estoque Total</th>
+                        <th className="p-4">Ações</th>
+                      </tr>
+                    </thead>
+                    <tbody className="text-sm divide-y divide-gray-100">
+                      {filteredProducts.map(product => {
+                        const variations = data.variations.filter(v => v.productId === product.id);
+                        const totalStock = variations.reduce((acc, v) => acc + v.stock, 0);
+                        const isExpanded = expandedRow === product.id;
+
+                        return (
+                          <React.Fragment key={product.id}>
+                            <tr className={`hover:bg-gray-50 cursor-pointer ${isExpanded ? 'bg-gray-50' : ''}`} onClick={() => setExpandedRow(isExpanded ? null : product.id)}>
+                              <td className="p-4 text-center">{isExpanded ? <ChevronDown width="16" /> : <ChevronRight width="16" />}</td>
+                              <td className="p-4 font-medium text-gray-900 flex items-center gap-3">
+                                <div className="w-10 h-10 rounded bg-gray-200 overflow-hidden shrink-0 border border-gray-200">
+                                  {product.image ? <img src={product.image} className="w-full h-full object-cover" alt="" /> : <div className="w-full h-full bg-gray-100 flex items-center justify-center text-gray-400"><ShoppingBag width="16"/></div>}
+                                </div>
+                                <span>{product.name}</span>
+                              </td>
+                              <td className="p-4 text-gray-500">{product.category}</td>
+                              <td className="p-4">
+                                <div className="flex flex-wrap gap-1 max-w-[150px]">
+                                    {product.postedOn?.map(p => {
+                                        let IconComp;
+                                        let styleClass;
+                                        if (p === 'whatsapp') { IconComp = MessageCircle; styleClass = 'text-green-600 bg-green-50 border-green-200'; }
+                                        else if (p === 'instagram') { IconComp = InstagramIcon; styleClass = 'text-pink-600 bg-pink-50 border-pink-200'; }
+                                        else if (p === 'mercadolivre') { IconComp = ShoppingCartIcon; styleClass = 'text-yellow-600 bg-yellow-50 border-yellow-200'; }
+                                        else if (p === 'shopee') { IconComp = ShoppingBagIcon; styleClass = 'text-orange-600 bg-orange-50 border-orange-200'; }
+                                        
+                                        if (!IconComp) return null;
+
+                                        return (
+                                            <span key={p} className={`p-1.5 rounded-full border ${styleClass}`} title={p}>
+                                                <IconComp width="16" height="16" />
+                                            </span>
+                                        );
+                                    })}
+                                </div>
+                              </td>
+                              <td className="p-4 text-gray-900 font-medium">{formatCurrency(product.price)}</td>
+                              <td className="p-4"><span className={`px-2 py-1 rounded-full text-xs font-medium ${totalStock > 0 ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>{totalStock} un</span></td>
+                              <td className="p-4 flex gap-2">
+                                <button onClick={(e) => { e.stopPropagation(); handleEditClick(product); }} className="p-2 text-blue-600 hover:bg-blue-50 rounded-full">
+                                    <Edit width="16"/>
+                                </button>
+                                <button onClick={(e) => { e.stopPropagation(); if(confirm('Tem certeza? Isso excluirá o produto e todas as suas variações.')) onDeleteProduct(product.id); }} className="p-2 text-red-600 hover:bg-red-50 rounded-full">
+                                    <Trash2 width="16"/>
+                                </button>
+                              </td>
+                            </tr>
+                            {isExpanded && (
+                              <tr className="bg-gray-50">
+                                <td colSpan="7" className="p-4 pl-4 md:pl-12">
+                                  <div className="bg-white rounded-lg border border-gray-200 p-4">
+                                    <h4 className="font-semibold text-gray-700 mb-3 text-xs uppercase">Variações</h4>
+                                    <div className="overflow-x-auto">
+                                        <table className="w-full text-sm mb-4">
+                                        <thead><tr className="text-gray-500 border-b"><th className="pb-2">SKU</th><th className="pb-2">Tam</th><th className="pb-2">Cor</th><th className="pb-2">Qtd</th></tr></thead>
+                                        <tbody>
+                                            {variations.map(v => (
+                                            <tr key={v.id} className="border-b last:border-0 text-gray-700">
+                                                <td className="py-2 font-mono text-xs whitespace-nowrap">{v.skuFull}</td>
+                                                <td className="py-2">{v.size}</td>
+                                                <td className="py-2">{v.color}</td>
+                                                <td className="py-2 font-bold">{v.stock}</td>
+                                            </tr>
+                                            ))}
+                                        </tbody>
+                                        </table>
+                                    </div>
+                                    <div className="flex gap-2 items-end border-t pt-3 flex-wrap">
+                                      <div><label className="text-xs block text-gray-500 mb-1">Tam</label><input className="border rounded px-2 py-1 w-16 text-sm" value={newVar.size} onChange={e => setNewVar({...newVar, size: e.target.value})} placeholder="P"/></div>
+                                      <div><label className="text-xs block text-gray-500 mb-1">Cor</label><input className="border rounded px-2 py-1 w-24 text-sm" value={newVar.color} onChange={e => setNewVar({...newVar, color: e.target.value})} placeholder="Azul"/></div>
+                                      <div><label className="text-xs block text-gray-500 mb-1">Qtd</label><input type="number" className="border rounded px-2 py-1 w-16 text-sm" value={newVar.stock} onChange={e => setNewVar({...newVar, stock: e.target.value})} /></div>
+                                      <button onClick={() => handleSaveVariation(product.id, product.skuBase)} className="bg-gray-800 text-white px-3 py-1 rounded text-sm hover:bg-gray-700 h-[30px] self-end">Add SKU</button>
+                                    </div>
+                                  </div>
+                                </td>
+                              </tr>
+                            )}
+                          </React.Fragment>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+              
+              {showModal && (
+                <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4 overflow-y-auto">
+                  <div className="bg-white rounded-xl p-6 w-full max-w-lg shadow-2xl relative animate-fade-in">
+                    <button onClick={() => setShowModal(false)} className="absolute top-4 right-4 text-gray-400 hover:text-gray-600"><X width="20"/></button>
+                    <h3 className="text-lg font-bold mb-4">{isEditing ? 'Editar' : 'Novo Produto'}</h3>
+                    <div className="flex flex-col gap-4">
+                        {/* Custom Layout based on User Image */}
+                        <div className="p-4 border rounded-lg bg-gray-50 flex gap-4">
+                             <div className="w-24 h-24 bg-white border rounded-md shrink-0 overflow-hidden flex items-center justify-center">
+                                {newProd.image ? <img src={newProd.image} className="w-full h-full object-cover" /> : <ShoppingBag className="text-gray-300" />}
+                            </div>
+                            <div className="flex-1">
+                                <label className="block text-sm font-bold text-gray-700 mb-1">Foto do Produto</label>
+                                <input 
+                                    className="w-full text-xs border p-2 rounded mb-2 text-gray-600" 
+                                    value={newProd.image || ''} 
+                                    onChange={e => setNewProd({...newProd, image: e.target.value})}
+                                    placeholder="https://..."
+                                />
+                                <div className="flex items-center gap-2">
+                                    <span className="text-xs text-gray-400">OU</span>
+                                    <label className="cursor-pointer bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 px-3 py-1.5 rounded text-xs flex items-center gap-2 transition w-fit">
+                                        <Upload width="14"/> Enviar Arquivo
+                                        <input type="file" ref={fileInputRef} className="hidden" accept="image/*" onChange={handleFileChange} />
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label className="block text-sm font-bold text-gray-700 mb-1">Nome do Produto</label>
+                            <input className="w-full border p-2 rounded" value={newProd.name} onChange={e => setNewProd({...newProd, name: e.target.value})} />
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-4">
+                            <div>
+                                <label className="block text-sm font-bold text-gray-700 mb-1">SKU Base</label>
+                                <input className="w-full border p-2 rounded uppercase" value={newProd.skuBase} onChange={e => setNewProd({...newProd, skuBase: e.target.value})} />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-bold text-gray-700 mb-1">Categoria</label>
+                                <input className="w-full border p-2 rounded" value={newProd.category} onChange={e => setNewProd({...newProd, category: e.target.value})} />
+                            </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-4">
+                            <div>
+                                <label className="block text-sm font-bold text-gray-700 mb-1">Preço de Venda (R$)</label>
+                                <input className="w-full border p-2 rounded font-bold text-gray-900" type="number" value={newProd.price} onChange={e => setNewProd({...newProd, price: e.target.value})} />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-bold text-gray-700 mb-1">Custo (R$)</label>
+                                <input className="w-full border p-2 rounded text-gray-500" type="number" value={newProd.cost} onChange={e => setNewProd({...newProd, cost: e.target.value})} />
+                            </div>
+                        </div>
+                        
+                        <div className="bg-gray-50 p-4 rounded-lg border border-gray-100 mt-2">
+                            <label className="block text-sm font-bold text-gray-700 mb-3">Divulgação / Postagens</label>
+                            <div className="flex flex-wrap gap-4">
+                                <label className="flex items-center gap-2 text-sm cursor-pointer select-none">
+                                    <input type="checkbox" checked={newProd.postedOn?.includes('whatsapp')} onChange={() => togglePosted('whatsapp')} className="w-4 h-4 rounded text-green-600 focus:ring-green-500 border-gray-300"/> 
+                                    <div className="flex items-center gap-1 text-gray-700"><span className="text-green-500"><MessageCircle width="16" /></span> WhatsApp</div>
+                                </label>
+                                <label className="flex items-center gap-2 text-sm cursor-pointer select-none">
+                                    <input type="checkbox" checked={newProd.postedOn?.includes('instagram')} onChange={() => togglePosted('instagram')} className="w-4 h-4 rounded text-pink-600 focus:ring-pink-500 border-gray-300"/> 
+                                    <div className="flex items-center gap-1 text-gray-700"><span className="text-pink-500"><InstagramIcon width="16" /></span> Instagram</div>
+                                </label>
+                                <label className="flex items-center gap-2 text-sm cursor-pointer select-none">
+                                    <input type="checkbox" checked={newProd.postedOn?.includes('mercadolivre')} onChange={() => togglePosted('mercadolivre')} className="w-4 h-4 rounded text-yellow-600 focus:ring-yellow-500 border-gray-300"/> 
+                                    <div className="flex items-center gap-1 text-gray-700"><span className="text-yellow-500"><ShoppingCartIcon width="16" /></span> Mercado Livre</div>
+                                </label>
+                                <label className="flex items-center gap-2 text-sm cursor-pointer select-none">
+                                    <input type="checkbox" checked={newProd.postedOn?.includes('shopee')} onChange={() => togglePosted('shopee')} className="w-4 h-4 rounded text-orange-600 focus:ring-orange-500 border-gray-300"/> 
+                                    <div className="flex items-center gap-1 text-gray-700"><span className="text-orange-500"><ShoppingBagIcon width="16" /></span> Shopee</div>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                    <div className="flex justify-end gap-2 mt-6 border-t pt-4">
+                      <button onClick={handleSaveProduct} className="px-4 py-2 bg-pink-600 text-white rounded w-full hover:bg-pink-700 transition flex items-center justify-center gap-2">
+                        <Save width="18" /> Salvar
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        };
+
+        const Inventory = ({ data, onUpdateStock, onPrintReport }) => {
+            const [searchTerm, setSearchTerm] = useState('');
+            const [counts, setCounts] = useState({});
+
+            const fullInventory = useMemo(() => {
+                return data.variations.map(v => {
+                    const p = data.products.find(prod => prod.id === v.productId);
+                    return { ...v, productName: p?.name, price: p?.price, cost: p?.cost, newStock: counts[v.id] !== undefined ? counts[v.id] : v.stock };
+                });
+            }, [data, counts]);
+
+            // Calculate Summary Totals
+            const totalStockCount = data.variations.reduce((acc, v) => acc + v.stock, 0);
+            const totalStockCost = data.variations.reduce((acc, v) => {
+                const product = data.products.find(p => p.id === v.productId);
+                return acc + (v.stock * (product?.cost || 0));
+            }, 0);
+            const totalStockPrice = data.variations.reduce((acc, v) => {
+                const product = data.products.find(p => p.id === v.productId);
+                return acc + (v.stock * (product?.price || 0));
+            }, 0);
+
+            const filteredInventory = fullInventory.filter(item => (item.productName && item.productName.toLowerCase().includes(searchTerm.toLowerCase())) || (item.skuFull && item.skuFull.toLowerCase().includes(searchTerm.toLowerCase())));
+
+            const handleCountChange = (id, value) => { setCounts(prev => ({ ...prev, [id]: parseInt(value) || 0 })); };
+            const handleSave = () => { if (confirm("Atualizar estoque?")) { onUpdateStock(Object.keys(counts).map(id => ({ id, newStock: counts[id] }))); setCounts({}); } };
+
+            return (
+                <div className="space-y-6 p-4 md:p-6 pb-24 md:pb-6 animate-fade-in">
+                    {/* Summary Cards - Same as Products Tab */}
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div className="bg-blue-50 border border-blue-100 p-4 rounded-xl shadow-sm">
+                            <p className="text-xs font-bold text-blue-600 uppercase mb-1">Itens em Estoque</p>
+                            <p className="text-2xl font-bold text-blue-900">{totalStockCount}</p>
+                        </div>
+                        <div className="bg-green-50 border border-green-100 p-4 rounded-xl shadow-sm">
+                            <p className="text-xs font-bold text-green-600 uppercase mb-1">Valor Total (Custo)</p>
+                            <p className="text-2xl font-bold text-green-900">{formatCurrency(totalStockCost)}</p>
+                        </div>
+                        <div className="bg-purple-50 border border-purple-100 p-4 rounded-xl shadow-sm">
+                            <p className="text-xs font-bold text-purple-600 uppercase mb-1">Valor Total (Venda)</p>
+                            <p className="text-2xl font-bold text-purple-900">{formatCurrency(totalStockPrice)}</p>
+                        </div>
+                    </div>
+
+                    <div className="flex flex-col md:flex-row justify-between items-center gap-4">
+                        <h2 className="text-2xl font-bold text-gray-800">Inventário de Estoque</h2>
+                        <div className="flex gap-2 w-full md:w-auto">
+                            <div className="relative w-full md:w-auto">
+                                <Search width="18" className="absolute left-3 top-2.5 text-gray-400" />
+                                <input className="pl-10 pr-4 py-2 border rounded-lg text-sm w-full md:w-auto" placeholder="Buscar produto ou SKU..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} />
+                            </div>
+                            <button onClick={() => onPrintReport(fullInventory)} className="bg-gray-900 text-white px-4 py-2 rounded-lg flex items-center gap-2 font-medium hover:bg-gray-700 text-sm whitespace-nowrap"><Printer width="16" /> Relatório PDF</button>
+                        </div>
+                    </div>
+                    <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+                        <div className="overflow-x-auto">
+                            <table className="w-full text-left min-w-[900px]">
+                                <thead className="bg-gray-50 text-gray-600 text-sm font-semibold">
+                                    <tr>
+                                        <th className="p-4">Produto</th>
+                                        <th className="p-4">SKU</th>
+                                        <th className="p-4 text-center">Tam/Cor</th>
+                                        <th className="p-4 text-center">Estoque Atual</th>
+                                        <th className="p-4 text-right">Custo Total</th>
+                                        <th className="p-4 text-right">Venda Total</th>
+                                        <th className="p-4 text-center w-32">Contagem Física</th>
+                                        <th className="p-4 text-center">Diferença</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="text-sm divide-y divide-gray-100">
+                                    {filteredInventory.map(item => {
+                                        const diff = item.newStock - item.stock;
+                                        return (
+                                            <tr key={item.id} className="hover:bg-gray-50 text-gray-700">
+                                                <td className="p-4 font-medium">{item.productName}</td>
+                                                <td className="p-4 text-gray-500 font-mono text-xs">{item.skuFull}</td>
+                                                <td className="p-4 text-center">{item.size} - {item.color}</td>
+                                                <td className="p-4 text-center font-bold text-gray-900">{item.stock}</td>
+                                                <td className="p-4 text-right text-gray-600">{formatCurrency(item.stock * (item.cost || 0))}</td>
+                                                <td className="p-4 text-right text-gray-600">{formatCurrency(item.stock * (item.price || 0))}</td>
+                                                <td className="p-4"><input type="number" className="w-full border p-1.5 rounded text-center font-bold bg-yellow-50 focus:ring-2 focus:ring-yellow-400 outline-none shadow-sm" value={item.newStock} onChange={(e) => handleCountChange(item.id, e.target.value)} /></td>
+                                                <td className={`p-4 text-center font-bold ${diff !== 0 ? 'text-red-500' : 'text-gray-400'}`}>{diff > 0 ? `+${diff}` : diff}</td>
+                                            </tr>
+                                        );
+                                    })}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <button onClick={handleSave} className="w-full bg-green-600 text-white px-6 py-3 rounded-lg font-bold shadow-lg flex items-center justify-center gap-2 hover:bg-green-700 transition"><CheckCircle width="20"/> Salvar Contagem</button>
+                </div>
+            );
+        };
+
+        const Clients = ({ data, onAddClient, onUpdateClient, onDeleteClient }) => {
+            const [showModal, setShowModal] = useState(false);
+            const [clientForm, setClientForm] = useState({ name: '', email: '', cpf: '', phone: '' });
+            const [isEditing, setIsEditing] = useState(false);
+            const [searchTerm, setSearchTerm] = useState('');
+
+            const handleSave = () => {
+                if (!clientForm.name) return alert("Nome é obrigatório");
+                if (isEditing) { onUpdateClient(clientForm); } else { onAddClient(clientForm); }
+                setShowModal(false);
+            };
+
+            const handleDelete = (id) => {
+                if(confirm("Tem certeza que deseja excluir este cliente?")) {
+                    onDeleteClient(id);
+                }
+            };
+
+            const filteredClients = data.clients.filter(c => c.name.toLowerCase().includes(searchTerm.toLowerCase()));
+
+            return (
+                <div className="space-y-6 p-4 md:p-6 pb-24 md:pb-6 animate-fade-in">
+                    <div className="flex flex-col md:flex-row justify-between items-center gap-4">
+                        <h2 className="text-2xl font-bold text-gray-800">Clientes</h2>
+                        <div className="flex gap-2 w-full md:w-auto">
+                            <input className="pl-4 pr-4 py-2 border rounded-lg text-sm w-full" placeholder="Buscar..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} />
+                            <button onClick={() => { setClientForm({}); setIsEditing(false); setShowModal(true); }} className="bg-pink-600 text-white px-4 py-2 rounded-lg hover:bg-pink-700 transition"><Plus width="18" /></button>
+                        </div>
+                    </div>
+                    <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+                        <div className="overflow-x-auto">
+                            <table className="w-full text-left min-w-[600px]">
+                                <thead className="bg-gray-50 text-gray-600 text-sm"><tr><th className="p-4">Nome</th><th className="p-4">Email</th><th className="p-4">Telefone</th><th className="p-4">Ações</th></tr></thead>
+                                <tbody className="text-sm divide-y divide-gray-100">
+                                    {filteredClients.map(client => (
+                                        <tr key={client.id} className="hover:bg-gray-50">
+                                            <td className="p-4 font-medium">{client.name}</td>
+                                            <td className="p-4 text-gray-500">{client.email || '-'}</td>
+                                            <td className="p-4 text-gray-500">{client.phone || '-'}</td>
+                                            <td className="p-4 flex gap-2">
+                                                <button onClick={() => { setClientForm(client); setIsEditing(true); setShowModal(true); }} className="text-blue-600 hover:bg-blue-50 p-1 rounded"><Edit width="16"/></button>
+                                                <button onClick={() => handleDelete(client.id)} className="text-red-600 hover:bg-red-50 p-1 rounded"><Trash2 width="16"/></button>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    {showModal && (
+                        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+                            <div className="bg-white rounded-xl p-6 w-full max-w-md relative animate-fade-in">
+                                <button onClick={() => setShowModal(false)} className="absolute top-4 right-4 text-gray-400"><X width="20"/></button>
+                                <h3 className="text-lg font-bold mb-4">{isEditing ? 'Editar' : 'Novo Cliente'}</h3>
+                                <div className="space-y-3">
+                                    <input className="w-full border p-2 rounded" placeholder="Nome" value={clientForm.name || ''} onChange={e => setClientForm({...clientForm, name: e.target.value})} />
+                                    <input className="w-full border p-2 rounded" placeholder="Email" value={clientForm.email || ''} onChange={e => setClientForm({...clientForm, email: e.target.value})} />
+                                    <input className="w-full border p-2 rounded" placeholder="CPF" value={clientForm.cpf || ''} onChange={e => setClientForm({...clientForm, cpf: e.target.value})} />
+                                    <input className="w-full border p-2 rounded" placeholder="Telefone" value={clientForm.phone || ''} onChange={e => setClientForm({...clientForm, phone: e.target.value})} />
+                                </div>
+                                <button onClick={handleSave} className="w-full bg-pink-600 text-white py-2 rounded mt-4 hover:bg-pink-700 transition flex items-center justify-center gap-2">
+                                    <Save width="18" /> Salvar
+                                </button>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        };
+
+        const Sales = ({ data, onNewOrder, onUpdateOrderStatus, onCreateConditional, onPrint, onDeleteOrder }) => {
+          const [showPOS, setShowPOS] = useState(false);
+          const [cart, setCart] = useState([]);
+          const [selectedClient, setSelectedClient] = useState('');
+          
+          const availableVariations = useMemo(() => {
+            return data.variations.map(v => {
+              const p = data.products.find(prod => prod.id === v.productId);
+              return { ...v, productName: p?.name, price: p?.price, image: p?.image };
+            });
+          }, [data]);
+
+          const addToCart = (variationId) => {
+            const item = availableVariations.find(v => v.id === variationId);
+            if (!item) return;
+            const inCart = cart.find(i => i.variationId === variationId);
+            const qtyInCart = inCart ? inCart.quantity : 0;
+            if (qtyInCart + 1 > item.stock) return alert("Estoque insuficiente!");
+            if (inCart) setCart(cart.map(i => i.variationId === variationId ? { ...i, quantity: i.quantity + 1 } : i));
+            else setCart([...cart, { variationId, quantity: 1, price: item.price, name: `${item.productName} (${item.size})`, image: item.image }]);
+          };
+
+          const finalizeOrder = () => {
+            if (cart.length === 0) return alert("Carrinho vazio");
+            const total = cart.reduce((acc, item) => acc + (item.price * item.quantity), 0);
+            onNewOrder({ clientId: selectedClient || 'c1', items: cart, total, date: new Date().toISOString(), status: 'pendente' });
+            setCart([]); setShowPOS(false);
+          };
+
+          const handleConditional = () => {
+             if (cart.length === 0) return alert("Carrinho vazio");
+             const total = cart.reduce((acc, item) => acc + (item.price * item.quantity), 0);
+             const newCond = onCreateConditional({ clientId: selectedClient || 'c1', items: cart, total, date: new Date().toISOString(), status: 'condicional' });
+             onPrint(newCond, 'conditional');
+             setCart([]); setShowPOS(false);
+          };
+          
+          const handleEditOrder = (order) => {
+              if (cart.length > 0) {
+                  if (!confirm("O carrinho atual será perdido. Continuar?")) return;
+              }
+              if(confirm("Deseja editar esta venda? Isso excluirá o registro atual e retornará os itens ao carrinho.")){
+                  onDeleteOrder(order.id); 
+                  setCart(order.items);
+                  setSelectedClient(order.clientId);
+                  setShowPOS(true);
+              }
+          };
+
+          const handleDelete = (orderId) => {
+              if(confirm("Tem certeza que deseja excluir esta venda? O estoque será devolvido e o financeiro estornado.")) {
+                  onDeleteOrder(orderId);
+              }
+          };
+
+          return (
+            <div className="space-y-6 p-4 md:p-6 pb-24 md:pb-6 animate-fade-in">
+              <div className="flex justify-between items-center">
+                <h2 className="text-2xl font-bold text-gray-800">Vendas</h2>
+                <button onClick={() => setShowPOS(true)} className="bg-pink-600 text-white px-4 py-2 rounded-lg flex items-center gap-2 font-medium hover:bg-pink-700 transition"><Plus width="18" /> PDV</button>
+              </div>
+
+              <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+                <div className="overflow-x-auto">
+                    <table className="w-full text-left min-w-[600px]">
+                      <thead className="bg-gray-50 text-gray-600 text-sm">
+                        <tr><th className="p-4">Pedido</th><th className="p-4">Cliente</th><th className="p-4">Total</th><th className="p-4">Status</th><th className="p-4">Ação</th></tr>
+                      </thead>
+                      <tbody className="text-sm divide-y divide-gray-100">
+                        {data.orders.map(order => {
+                          const client = data.clients.find(c => c.id === order.clientId);
+                          return (
+                            <tr key={order.id} className="hover:bg-gray-50">
+                              <td className="p-4 font-mono font-medium">#{order.id.substr(0, 6)}</td>
+                              <td className="p-4">{client?.name || 'Balcão'}</td>
+                              <td className="p-4 font-bold">{formatCurrency(order.total)}</td>
+                              <td className="p-4"><span className={`px-2 py-1 rounded-full text-xs font-medium uppercase ${order.status === 'concluido' ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'}`}>{order.status}</span></td>
+                              <td className="p-4 flex items-center gap-2">
+                                {order.status === 'pendente' && <button onClick={() => onUpdateOrderStatus(order.id, 'concluido')} className="text-green-600 bg-green-50 px-2 py-1 rounded text-xs hover:bg-green-100">Aprovar</button>}
+                                <button onClick={() => onPrint(order, 'receipt')} className="p-1 text-gray-500 border rounded hover:bg-gray-50" title="Imprimir"><Printer width="16" /></button>
+                                <button onClick={() => handleEditOrder(order)} className="p-1 text-blue-500 border rounded hover:bg-blue-50" title="Editar / Retornar"><RotateCcw width="16" /></button>
+                                <button onClick={() => handleDelete(order.id)} className="p-1 text-red-500 border rounded hover:bg-red-50" title="Excluir"><Trash2 width="16" /></button>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                </div>
+              </div>
+
+              {showPOS && (
+                <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+                  <div className="bg-white rounded-xl w-full max-w-5xl h-[95vh] md:h-[85vh] flex overflow-hidden flex-col md:flex-row shadow-2xl m-2 animate-fade-in">
+                    <div className="w-full md:w-2/3 p-4 bg-gray-50 overflow-y-auto border-b md:border-r md:border-b-0 order-2 md:order-1 h-1/2 md:h-auto">
+                      <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+                        {availableVariations.map(v => (
+                          <div key={v.id} onClick={() => addToCart(v.id)} className={`p-2 bg-white rounded-lg border shadow-sm cursor-pointer hover:shadow-md transition ${v.stock === 0 ? 'opacity-50 pointer-events-none' : ''}`}>
+                             <div className="w-full h-24 bg-gray-100 rounded mb-2 overflow-hidden">
+                                {v.image ? <img src={v.image} className="w-full h-full object-cover" /> : <div className="w-full h-full flex items-center justify-center text-gray-300"><ShoppingBag width="24"/></div>}
+                             </div>
+                            <p className="font-medium text-xs line-clamp-2">{v.productName}</p>
+                            <div className="flex justify-between items-end mt-1">
+                              <span className="font-bold text-pink-600 text-sm">{formatCurrency(v.price)}</span>
+                              <span className="text-[10px] text-gray-400">Est: {v.stock}</span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="w-full md:w-1/3 p-4 flex flex-col bg-white h-1/2 md:h-auto order-1 md:order-2">
+                        <div className="flex justify-between items-center mb-2">
+                            <h3 className="font-bold text-gray-800">Carrinho</h3>
+                            <button onClick={() => setShowPOS(false)} className="text-gray-500 hover:text-red-500"><X width="20"/></button>
+                        </div>
+                      <div className="flex-1 overflow-y-auto space-y-2 border-b pb-2">
+                        {cart.map((item, idx) => (
+                          <div key={idx} className="flex gap-2 items-center text-sm">
+                             <div className="w-8 h-8 bg-gray-100 rounded overflow-hidden shrink-0">
+                                {item.image && <img src={item.image} className="w-full h-full object-cover"/>}
+                             </div>
+                            <div className="flex-1"><p className="font-medium line-clamp-1">{item.name}</p></div>
+                            <span className="font-bold">{item.quantity}x {formatCurrency(item.price)}</span>
+                          </div>
+                        ))}
+                        {cart.length === 0 && <p className="text-center text-gray-400 text-sm mt-10">Carrinho vazio</p>}
+                      </div>
+                      <div className="pt-2 space-y-2 mt-auto">
+                        <div className="flex justify-between text-lg font-bold"><span>Total</span><span>{formatCurrency(cart.reduce((a,i) => a + (i.price * i.quantity), 0))}</span></div>
+                        <select className="w-full border p-2 rounded text-sm bg-gray-50" value={selectedClient} onChange={e => setSelectedClient(e.target.value)}>
+                            <option value="">Consumidor Final</option>
+                            {data.clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                        </select>
+                        <div className="grid grid-cols-2 gap-2">
+                             <button onClick={finalizeOrder} className="py-3 bg-green-600 text-white rounded-lg font-bold hover:bg-green-700 transition">Vender</button>
+                             <button onClick={handleConditional} className="py-3 bg-gray-800 text-white rounded-lg font-bold text-xs hover:bg-gray-900 transition">Condicional</button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        };
+
+        const Conditionals = ({ data, onPrint, onDeleteConditional }) => {
+            return (
+                <div className="space-y-6 p-4 md:p-6 pb-24 md:pb-6 animate-fade-in">
+                    <h2 className="text-2xl font-bold text-gray-800">Condicionais</h2>
+                    <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+                        <div className="overflow-x-auto">
+                            <table className="w-full text-left min-w-[600px]">
+                                <thead className="bg-gray-50 text-gray-600 text-sm"><tr><th className="p-4">ID</th><th className="p-4">Cliente</th><th className="p-4">Total</th><th className="p-4">Ação</th></tr></thead>
+                                <tbody className="text-sm divide-y divide-gray-100">
+                                    {data.conditionals && data.conditionals.map(cond => {
+                                        const client = data.clients.find(c => c.id === cond.clientId);
+                                        return (
+                                            <tr key={cond.id} className="hover:bg-gray-50">
+                                                <td className="p-4 font-mono font-medium">#{cond.id.substr(0, 6)}</td>
+                                                <td className="p-4">{client?.name || 'Final'}</td>
+                                                <td className="p-4 font-bold">{formatCurrency(cond.total)}</td>
+                                                <td className="p-4 flex gap-2">
+                                                    <button onClick={() => onPrint(cond, 'conditional')} className="flex items-center gap-2 px-3 py-1 border rounded text-xs hover:bg-gray-100"><Printer width="14"/> Imp</button>
+                                                    <button onClick={() => onDeleteConditional(cond.id)} className="text-red-500 hover:bg-red-50 p-1 rounded"><Trash2 width="16"/></button>
+                                                </td>
+                                            </tr>
+                                        );
+                                    })}
+                                    {(!data.conditionals || data.conditionals.length === 0) && (
+                                        <tr><td colSpan="4" className="p-8 text-center text-gray-400">Nenhum condicional aberto</td></tr>
+                                    )}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const Financial = ({ data, onAddTransaction }) => {
+            const [newTrans, setNewTrans] = useState({ description: '', value: '', type: 'despesa', date: '', category: '' });
+            
+            const handleAdd = () => {
+                if(!newTrans.description || !newTrans.value) return alert("Preencha descrição e valor");
+                onAddTransaction({
+                    ...newTrans,
+                    value: parseFloat(newTrans.value),
+                    date: new Date().toISOString()
+                });
+                setNewTrans({ description: '', value: '', type: 'despesa', date: '', category: '' });
+            };
+
+            const sortedFinancial = [...data.financial].sort((a,b) => new Date(b.date) - new Date(a.date));
+
+            return (
+                <div className="space-y-6 p-4 md:p-6 pb-24 md:pb-6 animate-fade-in">
+                    <h2 className="text-2xl font-bold text-gray-800">Financeiro</h2>
+                    
+                    <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm">
+                        <h3 className="font-bold mb-3 text-sm uppercase text-gray-500">Nova Movimentação</h3>
+                        <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                            <input className="border p-2 rounded" placeholder="Descrição" value={newTrans.description} onChange={e => setNewTrans({...newTrans, description: e.target.value})} />
+                            <input className="border p-2 rounded" type="number" placeholder="Valor" value={newTrans.value} onChange={e => setNewTrans({...newTrans, value: e.target.value})} />
+                            <input className="border p-2 rounded" placeholder="Categoria (ex: Luz, Água)" value={newTrans.category} onChange={e => setNewTrans({...newTrans, category: e.target.value})} />
+                            <div className="flex gap-2">
+                                <select className="border p-2 rounded flex-1" value={newTrans.type} onChange={e => setNewTrans({...newTrans, type: e.target.value})}>
+                                    <option value="despesa">Despesa</option>
+                                    <option value="receita">Receita</option>
+                                </select>
+                                <button onClick={handleAdd} className="bg-gray-900 text-white px-4 rounded font-bold hover:bg-gray-800"><Plus/></button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+                        <table className="w-full text-left min-w-[600px]">
+                            <thead className="bg-gray-50 text-gray-600 text-sm">
+                                <tr><th className="p-4">Data</th><th className="p-4">Descrição</th><th className="p-4">Categoria</th><th className="p-4 text-right">Valor</th></tr>
+                            </thead>
+                            <tbody className="text-sm divide-y divide-gray-100">
+                                {sortedFinancial.map(item => (
+                                    <tr key={item.id} className="hover:bg-gray-50">
+                                        <td className="p-4 text-gray-500">{formatDate(item.date)}</td>
+                                        <td className="p-4 font-medium">{item.description}</td>
+                                        <td className="p-4 text-xs uppercase text-gray-400">{item.category}</td>
+                                        <td className={`p-4 text-right font-bold ${item.type === 'receita' ? 'text-green-600' : 'text-red-600'}`}>
+                                            {item.type === 'receita' ? '+' : '-'}{formatCurrency(item.value)}
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            );
+        };
+
+        const Settings = ({ data, onUpdateSettings }) => {
+            const [settingsForm, setSettingsForm] = useState({
+                logo: data.settings?.logo || DEFAULT_LOGO,
+                storeName: data.settings?.storeName || 'Dreams Store',
+                address: data.settings?.address || '',
+                phone: data.settings?.phone || '',
+                instagram: data.settings?.instagram || '',
+                website: data.settings?.website || ''
+            });
+            
+            const handleLogoChange = (e) => {
+                const file = e.target.files[0];
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onloadend = () => {
+                        setSettingsForm(prev => ({ ...prev, logo: reader.result }));
+                    };
+                    reader.readAsDataURL(file);
+                }
+            };
+
+            const handleSave = () => {
+                onUpdateSettings(settingsForm);
+                alert("Configurações salvas com sucesso!");
+            };
+
+            return (
+                <div className="space-y-6 p-4 md:p-6 pb-24 md:pb-6 animate-fade-in">
+                    <h2 className="text-2xl font-bold text-gray-800">Configurações</h2>
+                    <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 max-w-2xl">
+                        
+                        <div className="flex items-center gap-2 mb-6">
+                            <SettingsIcon className="w-5 h-5 text-gray-500" />
+                            <h3 className="font-bold text-gray-800 text-lg">Identidade Visual</h3>
+                        </div>
+
+                        <div className="flex gap-6 mb-6">
+                            {/* Logo Preview */}
+                            <div className="w-32 h-32 bg-[#f3f0e9] rounded-lg flex items-center justify-center overflow-hidden border border-gray-200 shrink-0">
+                                {settingsForm.logo ? (
+                                    <img src={settingsForm.logo} className="w-full h-full object-contain" onError={(e) => e.target.style.display = 'none'} />
+                                ) : (
+                                    <span className="text-gray-400 text-xs">Sem Logo</span>
+                                )}
+                            </div>
+
+                            {/* Upload Action */}
+                            <div className="flex flex-col justify-center">
+                                <label className="cursor-pointer bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-2 transition w-fit mb-2 shadow-sm">
+                                    <Upload width="16" /> Carregar Logo
+                                    <input type="file" className="hidden" accept="image/*" onChange={handleLogoChange} />
+                                </label>
+                                <p className="text-xs text-gray-500">Imagem quadrada (PNG/JPG) fica melhor.</p>
+                            </div>
+                        </div>
+
+                        <div className="mb-6 border-b pb-6">
+                            <label className="block text-sm font-bold text-gray-700 mb-2">Nome da Loja</label>
+                            <input 
+                                className="w-full border border-gray-300 p-2.5 rounded-lg text-gray-700 focus:ring-2 focus:ring-pink-500 outline-none transition" 
+                                placeholder="Ex: Dreams Store" 
+                                value={settingsForm.storeName} 
+                                onChange={e => setSettingsForm({...settingsForm, storeName: e.target.value})} 
+                            />
+                        </div>
+
+                        <div className="space-y-4 mb-6">
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">Endereço</label>
+                                <input className="w-full border p-2 rounded" placeholder="Rua, Número - Bairro" value={settingsForm.address} onChange={e => setSettingsForm({...settingsForm, address: e.target.value})} />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">Telefone</label>
+                                <input className="w-full border p-2 rounded" placeholder="(00) 00000-0000" value={settingsForm.phone} onChange={e => setSettingsForm({...settingsForm, phone: e.target.value})} />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">Instagram</label>
+                                <input className="w-full border p-2 rounded" placeholder="@sualoja" value={settingsForm.instagram} onChange={e => setSettingsForm({...settingsForm, instagram: e.target.value})} />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">Site</label>
+                                <input className="w-full border p-2 rounded" placeholder="www.sualoja.com.br" value={settingsForm.website} onChange={e => setSettingsForm({...settingsForm, website: e.target.value})} />
+                            </div>
+                        </div>
+                        
+                        <button onClick={handleSave} className="w-full bg-pink-600 text-white py-2 rounded font-medium hover:bg-pink-700 transition flex items-center justify-center gap-2">
+                            <Save width="18" /> Salvar Alterações
+                        </button>
+                    </div>
+                </div>
+            );
+        };
+
+        // --- MAIN APP ---
+        const App = () => {
+            const [isAuthenticated, setIsAuthenticated] = useState(false);
+            const [activeTab, setActiveTab] = useState('dashboard');
+            
+            // Estado local que funciona perfeitamente sem Firebase (ideal para o Netlify grátis)
+            const [data, setData] = useState(() => {
+                const saved = localStorage.getItem('dreams_erp_data');
+                return saved ? JSON.parse(saved) : INITIAL_DATA;
+            });
+            
+            const [printData, setPrintData] = useState(null);
+
+            // Setup Robusto de Nuvem (Opcional - Só sincroniza se a chave existir no ambiente Gemini)
+            useEffect(() => {
+                const initCloud = () => {
+                    if (typeof window.FirebaseLib === 'undefined') return;
+                    if (typeof __firebase_config === 'undefined' || !__firebase_config) {
+                        console.log("Modo Local: Seus dados estão salvos apenas no seu navegador.");
+                        return;
+                    }
+
+                    try {
+                        const config = JSON.parse(__firebase_config);
+                        const app = window.FirebaseLib.initializeApp(config);
+                        const auth = window.FirebaseLib.getAuth(app);
+                        const db = window.FirebaseLib.getFirestore(app);
+                        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+
+                        window._db = db;
+                        window._appId = appId;
+                        window._fb = window.FirebaseLib;
+
+                        const performAuth = async () => {
+                            if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                                await window._fb.signInWithCustomToken(auth, __initial_auth_token);
+                            } else {
+                                await window._fb.signInAnonymously(auth);
+                            }
+                        };
+                        performAuth();
+
+                        window._fb.onAuthStateChanged(auth, (user) => {
+                            if (user) {
+                                window._user = user;
+                                console.log("Nuvem ativada e conectada!");
+                            }
+                        });
+                    } catch (e) {
+                        console.error("Erro na nuvem, rodando offline.", e);
+                    }
+                };
+
+                if (window.FirebaseLib) {
+                    initCloud();
+                } else {
+                    const listener = () => initCloud();
+                    window.addEventListener('firebaseLoaded', listener);
+                    return () => window.removeEventListener('firebaseLoaded', listener);
+                }
+            }, []);
+
+            // Handlers Híbridos: Atualiza Local imediatamente (para velocidade) e tenta salvar na Nuvem se disponível
+            const handleAddProduct = async (prod) => {
+                const id = generateId();
+                const newProd = { ...prod, id };
+                setData(prev => {
+                    const newData = { ...prev, products: [...prev.products, newProd] };
+                    localStorage.setItem('dreams_erp_data', JSON.stringify(newData));
+                    return newData;
+                });
+                
+                if (window._user && window._fb && window._db) {
+                    try { await window._fb.setDoc(window._fb.doc(window._db, `artifacts/${window._appId}/users/${window._user.uid}/products`, id), newProd); } catch(e){}
+                }
+            };
+
+            const handleUpdateProduct = async (prod) => {
+                setData(prev => {
+                    const newData = { ...prev, products: prev.products.map(p => p.id === prod.id ? prod : p) };
+                    localStorage.setItem('dreams_erp_data', JSON.stringify(newData));
+                    return newData;
+                });
+
+                if (window._user && window._fb && window._db) {
+                    try { await window._fb.setDoc(window._fb.doc(window._db, `artifacts/${window._appId}/users/${window._user.uid}/products`, prod.id), prod, { merge: true }); } catch(e){}
+                }
+            };
+
+            const handleDeleteProduct = async (id) => {
+                setData(prev => {
+                    const newData = {
+                        ...prev,
+                        products: prev.products.filter(p => p.id !== id),
+                        variations: prev.variations.filter(v => v.productId !== id)
+                    };
+                    localStorage.setItem('dreams_erp_data', JSON.stringify(newData));
+                    return newData;
+                });
+
+                if (window._user && window._fb && window._db) {
+                    try {
+                        await window._fb.deleteDoc(window._fb.doc(window._db, `artifacts/${window._appId}/users/${window._user.uid}/products`, id));
+                        data.variations.filter(v => v.productId === id).forEach(async (v) => {
+                            await window._fb.deleteDoc(window._fb.doc(window._db, `artifacts/${window._appId}/users/${window._user.uid}/variations`, v.id));
+                        });
+                    } catch(e){}
+                }
+            };
+
+            const handleAddVariation = async (vary) => {
+                const id = generateId();
+                const newVary = { ...vary, id };
+                setData(prev => {
+                    const newData = { ...prev, variations: [...prev.variations, newVary] };
+                    localStorage.setItem('dreams_erp_data', JSON.stringify(newData));
+                    return newData;
+                });
+
+                if (window._user && window._fb && window._db) {
+                    try { await window._fb.setDoc(window._fb.doc(window._db, `artifacts/${window._appId}/users/${window._user.uid}/variations`, id), newVary); } catch(e){}
+                }
+            };
+            
+            const handleUpdateStock = async (updates) => {
+                setData(prev => {
+                    const newVariations = [...prev.variations];
+                    updates.forEach(u => {
+                        const idx = newVariations.findIndex(v => v.id === u.id);
+                        if (idx >= 0) newVariations[idx].stock = u.newStock;
+                    });
+                    const newData = { ...prev, variations: newVariations };
+                    localStorage.setItem('dreams_erp_data', JSON.stringify(newData));
+                    return newData;
+                });
+
+                if (window._user && window._fb && window._db) {
+                    updates.forEach(async (u) => {
+                        try { await window._fb.setDoc(window._fb.doc(window._db, `artifacts/${window._appId}/users/${window._user.uid}/variations`, u.id), { stock: u.newStock }, { merge: true }); } catch(e){}
+                    });
+                }
+            };
+
+            const handleNewOrder = async (order) => {
+                const newId = generateId();
+                const newOrder = { ...order, id: newId };
+                const newFinancial = {
+                    id: generateId(),
+                    description: `Venda #${newId.substr(0,6)}`,
+                    value: order.total,
+                    type: 'receita',
+                    date: order.date,
+                    category: 'Vendas',
+                    orderId: newId
+                };
+
+                setData(prev => {
+                    const newVariations = [...prev.variations];
+                    order.items.forEach(item => {
+                        const idx = newVariations.findIndex(v => v.id === item.variationId);
+                        if (idx >= 0) newVariations[idx].stock -= item.quantity;
+                    });
+                    const newData = {
+                        ...prev,
+                        orders: [newOrder, ...prev.orders],
+                        variations: newVariations,
+                        financial: [newFinancial, ...prev.financial]
+                    };
+                    localStorage.setItem('dreams_erp_data', JSON.stringify(newData));
+                    return newData;
+                });
+                
+                setPrintData({ type: 'receipt', data: newOrder });
+
+                if (window._user && window._fb && window._db) {
+                    try {
+                        await window._fb.setDoc(window._fb.doc(window._db, `artifacts/${window._appId}/users/${window._user.uid}/orders`, newId), newOrder);
+                        order.items.forEach(async (item) => {
+                            const variation = data.variations.find(v => v.id === item.variationId);
+                            if (variation) {
+                                await window._fb.setDoc(window._fb.doc(window._db, `artifacts/${window._appId}/users/${window._user.uid}/variations`, variation.id), { stock: variation.stock - item.quantity }, { merge: true });
+                            }
+                        });
+                        await window._fb.setDoc(window._fb.doc(window._db, `artifacts/${window._appId}/users/${window._user.uid}/financial`, newFinancial.id), newFinancial);
+                    } catch(e){}
+                }
+            };
+
+            const handleDeleteOrder = async (orderId) => {
+                const order = data.orders.find(o => o.id === orderId);
+                if (!order) return;
+
+                setData(prev => {
+                    const newVariations = [...prev.variations];
+                    order.items.forEach(item => {
+                        const idx = newVariations.findIndex(v => v.id === item.variationId);
+                        if (idx >= 0) newVariations[idx].stock += item.quantity;
+                    });
+                    const newData = {
+                        ...prev,
+                        orders: prev.orders.filter(o => o.id !== orderId),
+                        variations: newVariations,
+                        financial: prev.financial.filter(f => f.orderId !== orderId)
+                    };
+                    localStorage.setItem('dreams_erp_data', JSON.stringify(newData));
+                    return newData;
+                });
+
+                if (window._user && window._fb && window._db) {
+                    try {
+                        await window._fb.deleteDoc(window._fb.doc(window._db, `artifacts/${window._appId}/users/${window._user.uid}/orders`, orderId));
+                        order.items.forEach(async (item) => {
+                            const variation = data.variations.find(v => v.id === item.variationId);
+                            if (variation) {
+                                await window._fb.setDoc(window._fb.doc(window._db, `artifacts/${window._appId}/users/${window._user.uid}/variations`, variation.id), { stock: variation.stock + item.quantity }, { merge: true });
+                            }
+                        });
+                        const finRecord = data.financial.find(f => f.orderId === orderId);
+                        if (finRecord) {
+                            await window._fb.deleteDoc(window._fb.doc(window._db, `artifacts/${window._appId}/users/${window._user.uid}/financial`, finRecord.id));
+                        }
+                    } catch(e){}
+                }
+            };
+
+            const handleCreateConditional = async (cond) => {
+                const newCond = { ...cond, id: generateId() };
+                setData(prev => {
+                    const newData = { ...prev, conditionals: [newCond, ...prev.conditionals] };
+                    localStorage.setItem('dreams_erp_data', JSON.stringify(newData));
+                    return newData;
+                });
+
+                if (window._user && window._fb && window._db) {
+                    try { await window._fb.setDoc(window._fb.doc(window._db, `artifacts/${window._appId}/users/${window._user.uid}/conditionals`, newCond.id), newCond); } catch(e){}
+                }
+                return newCond;
+            };
+
+            const handleUpdateOrderStatus = async (id, status) => {
+                setData(prev => {
+                    const newData = { ...prev, orders: prev.orders.map(o => o.id === id ? { ...o, status } : o) };
+                    localStorage.setItem('dreams_erp_data', JSON.stringify(newData));
+                    return newData;
+                });
+
+                if (window._user && window._fb && window._db) {
+                    try { await window._fb.setDoc(window._fb.doc(window._db, `artifacts/${window._appId}/users/${window._user.uid}/orders`, id), { status }, { merge: true }); } catch(e){}
+                }
+            };
+
+            const handleAddClient = async (client) => {
+                const id = generateId();
+                const newClient = { ...client, id };
+                setData(prev => {
+                    const newData = { ...prev, clients: [...prev.clients, newClient] };
+                    localStorage.setItem('dreams_erp_data', JSON.stringify(newData));
+                    return newData;
+                });
+
+                if (window._user && window._fb && window._db) {
+                    try { await window._fb.setDoc(window._fb.doc(window._db, `artifacts/${window._appId}/users/${window._user.uid}/clients`, id), newClient); } catch(e){}
+                }
+            };
+
+            const handleUpdateClient = async (client) => {
+                setData(prev => {
+                    const newData = { ...prev, clients: prev.clients.map(c => c.id === client.id ? client : c) };
+                    localStorage.setItem('dreams_erp_data', JSON.stringify(newData));
+                    return newData;
+                });
+
+                if (window._user && window._fb && window._db) {
+                    try { await window._fb.setDoc(window._fb.doc(window._db, `artifacts/${window._appId}/users/${window._user.uid}/clients`, client.id), client, { merge: true }); } catch(e){}
+                }
+            };
+            
+            const handleDeleteClient = async (id) => {
+                setData(prev => {
+                    const newData = { ...prev, clients: prev.clients.filter(c => c.id !== id) };
+                    localStorage.setItem('dreams_erp_data', JSON.stringify(newData));
+                    return newData;
+                });
+
+                if (window._user && window._fb && window._db) {
+                    try { await window._fb.deleteDoc(window._fb.doc(window._db, `artifacts/${window._appId}/users/${window._user.uid}/clients`, id)); } catch(e){}
+                }
+            };
+
+            const handleAddTransaction = async (trans) => {
+                const id = generateId();
+                const newTrans = { ...trans, id };
+                setData(prev => {
+                    const newData = { ...prev, financial: [...prev.financial, newTrans] };
+                    localStorage.setItem('dreams_erp_data', JSON.stringify(newData));
+                    return newData;
+                });
+
+                if (window._user && window._fb && window._db) {
+                    try { await window._fb.setDoc(window._fb.doc(window._db, `artifacts/${window._appId}/users/${window._user.uid}/financial`, id), newTrans); } catch(e){}
+                }
+            };
+
+            const handleUpdateSettings = async (settings) => {
+                setData(prev => {
+                    const newData = { ...prev, settings };
+                    localStorage.setItem('dreams_erp_data', JSON.stringify(newData));
+                    return newData;
+                });
+
+                if (window._user && window._fb && window._db) {
+                    try { await window._fb.setDoc(window._fb.doc(window._db, `artifacts/${window._appId}/users/${window._user.uid}/settings`, 'main'), settings); } catch(e){}
+                }
+            };
+
+            const handleDeleteConditional = async (id) => {
+                setData(prev => {
+                    const newData = { ...prev, conditionals: prev.conditionals.filter(c => c.id !== id) };
+                    localStorage.setItem('dreams_erp_data', JSON.stringify(newData));
+                    return newData;
+                });
+
+                if (window._user && window._fb && window._db) {
+                    try { await window._fb.deleteDoc(window._fb.doc(window._db, `artifacts/${window._appId}/users/${window._user.uid}/conditionals`, id)); } catch(e){}
+                }
+            };
+
+            // Navigation
+            const menuItems = [
+                { id: 'dashboard', icon: <LayoutDashboard />, label: 'Início' },
+                { id: 'sales', icon: <ShoppingBag />, label: 'Vendas' },
+                { id: 'products', icon: <Package />, label: 'Produtos' },
+                { id: 'inventory', icon: <ClipboardList />, label: 'Estoque' },
+                { id: 'clients', icon: <Users />, label: 'Clientes' },
+                { id: 'conditionals', icon: <FileText />, label: 'Cond.' },
+                { id: 'financial', icon: <DollarSign />, label: 'Finan.' },
+                { id: 'settings', icon: <SettingsIcon />, label: 'Config' },
+            ];
+
+            const renderContent = () => {
+                switch(activeTab) {
+                    case 'dashboard': return <Dashboard data={data} />;
+                    case 'products': return <Products data={data} onAddProduct={handleAddProduct} onUpdateProduct={handleUpdateProduct} onAddVariation={handleAddVariation} onDeleteProduct={handleDeleteProduct} />;
+                    case 'sales': return <Sales data={data} onNewOrder={handleNewOrder} onUpdateOrderStatus={handleUpdateOrderStatus} onCreateConditional={handleCreateConditional} onPrint={(d, t) => setPrintData({type: t, data: d})} onDeleteOrder={handleDeleteOrder} />;
+                    case 'inventory': return <Inventory data={data} onUpdateStock={handleUpdateStock} onPrintReport={(d) => setPrintData({type: 'inventory', data: d})} />;
+                    case 'clients': return <Clients data={data} onAddClient={handleAddClient} onUpdateClient={handleUpdateClient} onDeleteClient={handleDeleteClient} />;
+                    case 'conditionals': return <Conditionals data={data} onPrint={(d, t) => setPrintData({type: t, data: d})} onDeleteConditional={handleDeleteConditional} />;
+                    case 'financial': return <Financial data={data} onAddTransaction={handleAddTransaction} />;
+                    case 'settings': return <Settings data={data} onUpdateSettings={handleUpdateSettings} />;
+                    default: return <Dashboard data={data} />;
+                }
+            };
+
+            if (!isAuthenticated) {
+                return <LoginScreen onLogin={() => setIsAuthenticated(true)} logo={data.settings?.logo} storeName={data.settings?.storeName} />;
+            }
+
+            return (
+                <div className="flex h-full bg-gray-50 font-sans text-gray-900">
+                    {/* Sidebar Desktop */}
+                    <aside className="hidden md:flex flex-col w-64 bg-white border-r border-gray-200 h-full">
+                        <div className="p-6 text-center border-b">
+                            <h1 className="font-serif text-2xl font-bold tracking-widest text-gray-900 uppercase">{data.settings.storeName || 'DREAMS'}</h1>
+                            <span className="text-xs tracking-[0.3em] text-gray-400 uppercase">Store ERP</span>
+                        </div>
+                        <nav className="flex-1 overflow-y-auto py-4">
+                            {menuItems.map(item => (
+                                <button key={item.id} onClick={() => setActiveTab(item.id)} className={`w-full flex items-center gap-3 px-6 py-3 text-sm font-medium transition-colors border-l-4 ${activeTab === item.id ? 'border-pink-600 text-pink-600 bg-pink-50' : 'border-transparent text-gray-500 hover:bg-gray-50 hover:text-gray-900'}`}>
+                                    {item.icon} {item.label}
+                                </button>
+                            ))}
+                        </nav>
+                        <div className="p-4 border-t">
+                            <button onClick={() => setIsAuthenticated(false)} className="w-full flex items-center justify-center gap-2 text-gray-500 hover:text-red-600 text-sm">
+                                <X width="16" /> Sair
+                            </button>
+                        </div>
+                    </aside>
+
+                    {/* Mobile Bottom Nav */}
+                    <div className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 z-40 flex justify-around p-2 pb-safe">
+                        {menuItems.slice(0, 5).map(item => (
+                             <button key={item.id} onClick={() => setActiveTab(item.id)} className={`flex flex-col items-center justify-center p-2 rounded-lg w-full ${activeTab === item.id ? 'text-pink-600' : 'text-gray-400'}`}>
+                                {React.cloneElement(item.icon, { width: 20, height: 20 })}
+                                <span className="text-[10px] mt-1">{item.label}</span>
+                             </button>
+                        ))}
+                        <button onClick={() => setActiveTab('menu_more')} className="flex flex-col items-center justify-center p-2 text-gray-400 w-full">
+                             <Menu width="20" height="20" />
+                             <span className="text-[10px] mt-1">Mais</span>
+                        </button>
+                    </div>
+
+                     {/* Mobile More Menu Overlay */}
+                     {activeTab === 'menu_more' && (
+                        <div className="md:hidden fixed inset-0 bg-black bg-opacity-50 z-50 flex items-end">
+                            <div className="bg-white w-full rounded-t-2xl p-4 animate-fade-in">
+                                <div className="flex justify-between items-center mb-4 border-b pb-2">
+                                    <h3 className="font-bold">Menu Principal</h3>
+                                    <button onClick={() => setActiveTab('dashboard')}><X/></button>
+                                </div>
+                                <div className="grid grid-cols-3 gap-4">
+                                    {menuItems.map(item => (
+                                        <button key={item.id} onClick={() => setActiveTab(item.id)} className={`flex flex-col items-center justify-center p-4 rounded-xl bg-gray-50 ${activeTab === item.id ? 'ring-2 ring-pink-600' : ''}`}>
+                                            <div className="mb-2 text-gray-700">{item.icon}</div>
+                                            <span className="text-xs font-medium">{item.label}</span>
+                                        </button>
+                                    ))}
+                                </div>
+                                <button onClick={() => setIsAuthenticated(false)} className="w-full mt-6 bg-gray-100 text-gray-600 py-3 rounded-xl font-bold flex items-center justify-center gap-2">
+                                    Sair do Sistema
+                                </button>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Main Content */}
+                    <main className="flex-1 overflow-y-auto h-full relative">
+                        {/* Header Mobile */}
+                        <div className="md:hidden bg-white p-4 border-b flex justify-between items-center sticky top-0 z-30">
+                            <h1 className="font-serif font-bold text-lg uppercase">{data.settings.storeName || 'DREAMS STORE'}</h1>
+                            <div className="w-8 h-8 rounded-full bg-pink-100 flex items-center justify-center text-pink-600 font-bold text-xs">A</div>
+                        </div>
+
+                        {renderContent()}
+                    </main>
+
+                    {/* Print Modal */}
+                    {printData && (
+                        <div className="fixed inset-0 bg-black bg-opacity-75 z-[60] flex items-center justify-center overflow-y-auto">
+                            <PrintModal 
+                                type={printData.type} 
+                                data={printData.data} 
+                                onClose={() => setPrintData(null)} 
+                                clients={data.clients}
+                                logo={data.settings.logo}
+                                settings={data.settings}
+                            />
+                        </div>
+                    )}
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
